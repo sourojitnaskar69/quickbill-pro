@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <title>QuickBill Pro — Non-GST Business Billing & Invoice Maker</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <!-- HTML2PDF for 1-click PDF download -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>
+  <!-- QRCode Generator & jsQR Decoder for Dynamic Exact-Amount UPI QR -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" defer></script>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- ==================== MANDATORY BUSINESS LOGIN & CLOUD PROFILE LOCK ==================== -->
+  <div id="lockScreen" class="lock-screen">
+    <div class="lock-card">
+      <div class="lock-icon">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+      </div>
+      <h2 id="lockShopName">Business Billing Login</h2>
+      <p class="lock-subtitle">Enter your Business Password to unlock your Shop Profile, Logo, Stamp &amp; Bills (Demo: <code>demo1234</code>)</p>
+      <form id="unlockForm" autocomplete="off">
+        <div class="form-group">
+          <input type="password" id="unlockPinInput" class="input-lg text-center" placeholder="Enter Business Password" required autofocus />
+        </div>
+        <p id="unlockError" class="error-text hidden">Incorrect Business Password. Please try again.</p>
+        <p id="unlockStatusMsg" class="text-sm text-primary hidden" style="margin-bottom: 10px; font-weight: 600;"></p>
+        <button type="submit" id="unlockSubmitBtn" class="btn btn-primary btn-block btn-lg">Unlock & Load My Business Profile</button>
+      </form>
+      <div style="margin-top: 12px; padding: 10px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 12.5px; color: #334155;">
+        <strong>Demo Mode Password:</strong> <code style="background:#e2e8f0; padding:2px 6px; border-radius:4px; color:#0f172a; font-weight:700;">demo1234</code>
+        <div style="margin-top: 4px; font-size: 11.5px; color: #64748b;">Runs locally in your browser. Optionally connect your own private GitHub repo for multi-device cloud sync.</div>
+      </div>
+      <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #e2e8f0;">
+        <a href="https://github.com/sourojitnaskar69/quickbill-pro#readme" target="_blank" rel="noopener" class="btn btn-outline btn-sm" style="display:inline-flex; align-items:center; gap:6px; text-decoration:none; font-weight:600; color:#1e40af; border-color:#bfdbfe; background:#eff6ff;">
+          📖 View Project Docs &amp; Setup Guide on GitHub
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN APP SHELL ==================== -->
+  <div id="appContainer" class="app-shell">
+    <!-- Top Header / Navigation -->
+    <header class="app-header no-print">
+      <div class="brand-area">
+        <div class="brand-badge" id="navShopLogoBadge">QB</div>
+        <div>
+          <h1 class="brand-title" id="navShopTitle">QuickBill Pro</h1>
+          <span class="brand-tag">Non-GST Retail & Business Billing</span>
+        </div>
+      </div>
+
+      <nav class="main-nav" role="navigation">
+        <button class="nav-btn active" data-tab="billing">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="12" y1="18" x2="12" y2="12"></line>
+            <line x1="9" y1="15" x2="15" y2="15"></line>
+          </svg>
+          <span>New Bill</span>
+        </button>
+        <button class="nav-btn" data-tab="history">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+          <span>Saved Bills</span>
+          <span class="nav-pill" id="navBillsCount">0</span>
+        </button>
+        <button class="nav-btn" data-tab="products">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+            <line x1="7" y1="7" x2="7.01" y2="7"></line>
+          </svg>
+          <span>Rate List</span>
+          <span class="nav-pill" id="navProductsCount">0</span>
+        </button>
+        <button class="nav-btn" data-tab="customers">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          </svg>
+          <span>Customers</span>
+        </button>
+        <button class="nav-btn" data-tab="settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span>Shop & Stamp Setup</span>
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <a href="https://github.com/sourojitnaskar69/quickbill-pro" target="_blank" rel="noopener" class="btn btn-outline btn-sm" title="View Source Code & Documentation on GitHub" style="text-decoration:none; color:#93c5fd; border-color:rgba(147,197,253,0.35);">
+          <span>GitHub</span>
+        </a>
+        <button id="quickSyncBtn" class="btn btn-outline btn-sm" title="Sync Business Profile & Bills Across All Devices Now">
+          <span class="sync-dot synced" id="syncStatusDot"></span>
+          <span id="syncStatusText">All Devices Synced</span>
+        </button>
+        <button id="cloudSyncBtn" class="btn btn-ghost btn-sm" title="Cloud Sync Settings" style="color:#cbd5e1;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>
+          </svg>
+        </button>
+        <button id="lockAppBtn" class="btn btn-outline btn-sm" title="Lock Business Profile">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          <span>Lock</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== TAB 1: NEW / EDIT BILL + LIVE PREVIEW ==================== -->
+    <main id="tab-billing" class="tab-view active">
+      <!-- Mobile & Tablet Mode Switcher Bar (Visible on screens <= 1080px) -->
+      <div class="mobile-view-switcher no-print" id="mobileViewSwitcher">
+        <button type="button" class="m-switch-btn active" data-bill-view="both">
+          <span>⚡ Form + Preview</span>
+        </button>
+        <button type="button" class="m-switch-btn" data-bill-view="editor">
+          <span>✏️ Edit Form Only</span>
+        </button>
+        <button type="button" class="m-switch-btn" data-bill-view="preview">
+          <span>👁️ Bill Preview (<strong id="mobilePreviewTotalBadge">₹0.00</strong>)</span>
+        </button>
+      </div>
+
+      <div class="billing-workspace" id="billingWorkspace">
+        <!-- LEFT COLUMN: BILL EDITOR FORM (No Print) -->
+        <section class="editor-pane no-print">
+          <div class="editor-header">
+            <div>
+              <h2 id="editorModeTitle">Create New Bill</h2>
+              <p class="text-muted" id="editorModeSub">Enter items & customer details — preview updates live</p>
+            </div>
+            <div class="editor-header-btns">
+              <button type="button" id="resetBillBtn" class="btn btn-outline btn-sm">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="1 4 1 10 7 10"></polyline>
+                  <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                </svg>
+                New / Clear
+              </button>
+            </div>
+          </div>
+
+          <!-- 1. Bill Metadata & Document Type -->
+          <div class="card form-section">
+            <div class="section-title-row">
+              <span class="step-badge">1</span>
+              <h3>Bill Header & Number</h3>
+            </div>
+            <div class="grid-3">
+              <div class="form-group">
+                <label for="billDocTitle">Bill Heading</label>
+                <select id="billDocTitle">
+                  <option value="CASH MEMO">CASH MEMO</option>
+                  <option value="INVOICE" selected>INVOICE</option>
+                  <option value="BILL OF SUPPLY">BILL OF SUPPLY</option>
+                  <option value="ESTIMATE / QUOTATION">ESTIMATE / QUOTATION</option>
+                  <option value="RETAIL BILL">RETAIL BILL</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="billNumber">Bill / Invoice No.</label>
+                <input type="text" id="billNumber" placeholder="INV-001" required />
+              </div>
+              <div class="form-group">
+                <label for="billDate">Date</label>
+                <input type="date" id="billDate" required />
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Customer Information -->
+          <div class="card form-section">
+            <div class="section-title-row">
+              <span class="step-badge">2</span>
+              <h3>Customer Details <span class="optional-tag">(Optional for Walk-in Cash Bills)</span></h3>
+              <button type="button" id="walkInCustomerBtn" class="btn btn-ghost btn-xs">Set Walk-in Cash Customer</button>
+            </div>
+            <div class="grid-2">
+              <div class="form-group autocomplete-wrap">
+                <label for="custName">Customer Name</label>
+                <input type="text" id="custName" placeholder="e.g. Rahul Sharma (or Walk-in)" list="savedCustomersNameList" autocomplete="off" />
+                <datalist id="savedCustomersNameList"></datalist>
+              </div>
+              <div class="form-group">
+                <label for="custPhone">Mobile / WhatsApp No.</label>
+                <input type="tel" id="custPhone" placeholder="e.g. 9876543210" list="savedCustomersPhoneList" autocomplete="off" />
+                <datalist id="savedCustomersPhoneList"></datalist>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="custAddress">Billing Address / Place</label>
+              <input type="text" id="custAddress" placeholder="Street, Area, City (optional)" />
+            </div>
+          </div>
+
+          <!-- 3. Product Line Items (No Stock Management, Smart Auto-Save Rate Card) -->
+          <div class="card form-section">
+            <div class="section-title-row">
+              <span class="step-badge">3</span>
+              <h3>Products / Particulars</h3>
+              <div class="auto-save-toggle">
+                <label class="checkbox-label" title="Automatically remember new product names and prices for future bills">
+                  <input type="checkbox" id="autoSaveProductsToggle" checked />
+                  <span>Auto-save new items to Rate List</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="items-table-wrapper">
+              <table class="items-entry-table">
+                <thead>
+                  <tr>
+                    <th style="width: 34px">#</th>
+                    <th>Product / Item Description</th>
+                    <th style="width: 78px">Qty</th>
+                    <th style="width: 82px">Unit</th>
+                    <th style="width: 112px">Price (₹)</th>
+                    <th style="width: 90px">Disc (₹)</th>
+                    <th style="width: 110px" class="text-right">Total (₹)</th>
+                    <th style="width: 38px"></th>
+                  </tr>
+                </thead>
+                <tbody id="lineItemsBody">
+                  <!-- Populated dynamically via JS -->
+                </tbody>
+              </table>
+            </div>
+
+            <datalist id="savedProductsList"></datalist>
+
+            <div class="items-footer-bar">
+              <button type="button" id="addItemRowBtn" class="btn btn-secondary btn-sm">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                Add Another Product Row <span class="kbd-hint">(Alt + N)</span>
+              </button>
+              <span class="items-count-summary" id="editorItemsSummary">1 Item | Qty: 1</span>
+            </div>
+          </div>
+
+          <!-- 4. Discounts, Extra Charges & Payment Info -->
+          <div class="card form-section">
+            <div class="section-title-row">
+              <span class="step-badge">4</span>
+              <h3>Discounts, Charges & Payment</h3>
+            </div>
+            <div class="grid-3">
+              <div class="form-group">
+                <label for="billDiscountValue">Overall Bill Discount</label>
+                <div class="input-with-addon">
+                  <input type="number" id="billDiscountValue" value="0" min="0" step="any" />
+                  <select id="billDiscountType" aria-label="Discount Type">
+                    <option value="flat">₹ Flat</option>
+                    <option value="percent">% Off</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="extraChargeLabel">Extra Charge Label</label>
+                <input type="text" id="extraChargeLabel" value="Delivery / Packing" placeholder="Delivery / Fitting" />
+              </div>
+              <div class="form-group">
+                <label for="extraChargeAmount">Extra Charge (₹)</label>
+                <input type="number" id="extraChargeAmount" value="0" min="0" step="any" />
+              </div>
+            </div>
+
+            <div class="grid-3 mt-2">
+              <div class="form-group">
+                <label for="paymentMode">Payment Mode</label>
+                <select id="paymentMode">
+                  <option value="Cash">Cash</option>
+                  <option value="UPI / QR">UPI / QR Scan</option>
+                  <option value="Card">Debit / Credit Card</option>
+                  <option value="Bank Transfer">Bank Transfer / NEFT</option>
+                  <option value="Credit / Unpaid">Credit (Unpaid)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="amountReceived">Amount Received (₹)</label>
+                <div class="input-with-btn">
+                  <input type="number" id="amountReceived" min="0" step="any" placeholder="Full amount" />
+                  <button type="button" id="markFullPaidBtn" class="btn btn-xs btn-ghost" title="Set Received = Grand Total">Full</button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="checkbox-label mt-label">
+                  <input type="checkbox" id="roundOffToggle" checked />
+                  <span>Auto Round-Off Total (₹)</span>
+                </label>
+                <label class="checkbox-label mt-1">
+                  <input type="checkbox" id="showQrOnBillToggle" checked />
+                  <span>Show Exact-Amount UPI QR</span>
+                </label>
+                <div class="mt-1">
+                  <label class="btn btn-outline btn-xs file-btn" title="Upload your PhonePe/GPay/Paytm QR screenshot to auto-convert into an exact-amount QR">
+                    + Upload My UPI QR Image
+                    <input type="file" id="quickUpiQrUploadInput" accept="image/*" hidden />
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group mt-2">
+              <label for="billNotes">Customer Note / Remarks on Bill (Optional)</label>
+              <input type="text" id="billNotes" placeholder="e.g. Warranty 6 months on motor / Delivered by hand" />
+            </div>
+          </div>
+
+          <!-- Bottom Primary Action Bar -->
+          <div class="editor-sticky-actions">
+            <button type="button" id="saveBillBtn" class="btn btn-primary btn-lg">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                <polyline points="7 3 7 8 15 8"></polyline>
+              </svg>
+              <span id="saveBillBtnText">Save Bill</span>
+            </button>
+            <button type="button" id="saveAndPrintBtn" class="btn btn-success btn-lg">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                <rect x="6" y="14" width="12" height="8"></rect>
+              </svg>
+              <span>Save & Print Bill</span>
+            </button>
+            <button type="button" id="downloadPdfBtn" class="btn btn-outline btn-lg">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span>PDF</span>
+            </button>
+            <button type="button" id="whatsappShareBtn" class="btn btn-whatsapp btn-lg" title="Send Bill Summary on WhatsApp">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+              </svg>
+              <span>WhatsApp</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- RIGHT COLUMN: LIVE PRINTABLE BILL PREVIEW -->
+        <section class="preview-pane">
+          <!-- Format & Style Toolbar (No Print) -->
+          <div class="preview-toolbar no-print">
+            <div class="toolbar-group">
+              <label>Template:</label>
+              <select id="templateStyleSelect">
+                <option value="modern">Modern Executive</option>
+                <option value="classic">Classic Retail Boxed</option>
+                <option value="minimal">Minimalist Clean</option>
+                <option value="thermal">Thermal POS (80mm)</option>
+              </select>
+            </div>
+            <div class="toolbar-group">
+              <label>Paper Size:</label>
+              <select id="paperSizeSelect">
+                <option value="a4">A4 Full Page</option>
+                <option value="a5">A5 Half Page</option>
+                <option value="thermal80">Thermal 80mm Roll</option>
+              </select>
+            </div>
+            <div class="toolbar-group">
+              <label>Theme Color:</label>
+              <input type="color" id="brandColorPicker" value="#1e40af" title="Customize Bill Brand Color" />
+            </div>
+            <div class="toolbar-group">
+              <label class="checkbox-label">
+                <input type="checkbox" id="watermarkToggle" checked />
+                <span>Watermark</span>
+              </label>
+            </div>
+            <button type="button" id="quickPrintBtn" class="btn btn-primary btn-sm">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                <rect x="6" y="14" width="12" height="8"></rect>
+              </svg>
+              Print Now
+            </button>
+          </div>
+
+          <!-- THE PRINTABLE BILL SHEET -->
+          <div class="bill-stage-scroll" id="billStageScroll">
+            <div class="bill-scale-wrapper" id="billScaleWrapper">
+              <div id="printableBillArea" class="invoice-sheet template-modern paper-a4">
+                <!-- Dynamic Bill Content Rendered by js/app.js -->
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- ==================== TAB 2: SAVED BILLS HISTORY ==================== -->
+    <main id="tab-history" class="tab-view no-print">
+      <div class="page-container">
+        <div class="page-header-bar">
+          <div>
+            <h2>Saved Bills & Invoice History</h2>
+            <p class="text-muted">Search, reprint, edit, or share any past bill</p>
+          </div>
+          <div class="header-actions-group">
+            <button type="button" id="exportBillsCsvBtn" class="btn btn-outline">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              Export Excel (CSV)
+            </button>
+            <button type="button" class="btn btn-primary" data-goto-tab="billing">+ Create New Bill</button>
+          </div>
+        </div>
+
+        <!-- Quick Stats Strip -->
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Total Bills</span>
+            <strong class="stat-value" id="statTotalBills">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Total Billed Amount</span>
+            <strong class="stat-value text-primary" id="statTotalRevenue">₹0.00</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Amount Collected</span>
+            <strong class="stat-value text-success" id="statTotalCollected">₹0.00</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Pending Balance Due</span>
+            <strong class="stat-value text-danger" id="statTotalPending">₹0.00</strong>
+          </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="card filter-bar">
+          <div class="search-box">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="search" id="historySearchInput" placeholder="Search by Bill No, Customer Name, Phone, or Product..." />
+          </div>
+          <select id="historyStatusFilter">
+            <option value="all">All Payment Statuses</option>
+            <option value="PAID">Paid Only</option>
+            <option value="PARTIAL">Partial Due</option>
+            <option value="UNPAID">Unpaid / Credit</option>
+          </select>
+          <input type="date" id="historyDateFilter" title="Filter by Bill Date" />
+          <button type="button" id="clearHistoryFiltersBtn" class="btn btn-ghost btn-sm">Reset</button>
+        </div>
+
+        <!-- Bills Table -->
+        <div class="card table-card">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Bill No.</th>
+                <th>Date</th>
+                <th>Customer</th>
+                <th>Items</th>
+                <th class="text-right">Total Amount</th>
+                <th class="text-right">Balance Due</th>
+                <th>Status</th>
+                <th class="text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== TAB 3: SAVED PRODUCT RATE LIST ==================== -->
+    <main id="tab-products" class="tab-view no-print">
+      <div class="page-container">
+        <div class="page-header-bar">
+          <div>
+            <h2>Saved Product Rate List (No Stock Counting)</h2>
+            <p class="text-muted">Products you type in bills are automatically saved here so their price fills automatically next time.</p>
+          </div>
+        </div>
+
+        <div class="grid-sidebar-layout">
+          <!-- Add / Edit Product Rate Form -->
+          <div class="card">
+            <h3 id="productFormTitle">Add / Update Product Rate</h3>
+            <form id="productRateForm" class="mt-2">
+              <input type="hidden" id="editProductId" />
+              <div class="form-group">
+                <label for="prodNameInput">Product / Service Name *</label>
+                <input type="text" id="prodNameInput" placeholder="e.g. LED Bulb 9W Philips" required />
+              </div>
+              <div class="grid-2">
+                <div class="form-group">
+                  <label for="prodPriceInput">Selling Price (₹) *</label>
+                  <input type="number" id="prodPriceInput" min="0" step="any" placeholder="e.g. 120" required />
+                </div>
+                <div class="form-group">
+                  <label for="prodUnitInput">Default Unit</label>
+                  <select id="prodUnitInput">
+                    <option value="pcs">pcs (Pieces)</option>
+                    <option value="nos">nos (Numbers)</option>
+                    <option value="kg">kg (Kilogram)</option>
+                    <option value="gm">gm (Gram)</option>
+                    <option value="ltr">ltr (Litre)</option>
+                    <option value="mtr">mtr (Meter)</option>
+                    <option value="box">box (Box)</option>
+                    <option value="pkt">pkt (Packet)</option>
+                    <option value="set">set (Set)</option>
+                    <option value="pair">pair (Pair)</option>
+                    <option value="service">service</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="prodCategoryInput">Category / Note (Optional)</label>
+                <input type="text" id="prodCategoryInput" placeholder="e.g. Electricals / Hardware" />
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary btn-block">Save to Rate List</button>
+                <button type="button" id="cancelProductEditBtn" class="btn btn-ghost btn-block hidden">Cancel Edit</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Saved Products List -->
+          <div class="card table-card">
+            <div class="table-card-header">
+              <input type="search" id="productSearchInput" placeholder="Search saved products by name or category..." />
+            </div>
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Product Name</th>
+                  <th>Unit</th>
+                  <th class="text-right">Standard Price (₹)</th>
+                  <th>Category / Note</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="productsTableBody">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== TAB 4: CUSTOMERS & PENDING DUES ==================== -->
+    <main id="tab-customers" class="tab-view no-print">
+      <div class="page-container">
+        <div class="page-header-bar">
+          <div>
+            <h2>Saved Customers & Billing Summary</h2>
+            <p class="text-muted">Repeat customers auto-fill by name or mobile number when creating a bill</p>
+          </div>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-card-header">
+            <input type="search" id="customerSearchInput" placeholder="Search customers by name, mobile, or address..." />
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Customer Name</th>
+                <th>Mobile / WhatsApp</th>
+                <th>Address</th>
+                <th class="text-center">Total Bills</th>
+                <th class="text-right">Total Purchased</th>
+                <th class="text-right">Balance Due</th>
+                <th class="text-right">Quick Action</th>
+              </tr>
+            </thead>
+            <tbody id="customersTableBody">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== TAB 5: SHOP INFO, LOGO & DIGITAL STAMP SETUP ==================== -->
+    <main id="tab-settings" class="tab-view no-print">
+      <div class="page-container">
+        <div class="page-header-bar">
+          <div>
+            <h2>Shop Profile, Logo & Signature Stamp Setup</h2>
+            <p class="text-muted">Customize your shop details, upload your logo, and upload or generate your official shop signature stamp</p>
+          </div>
+          <button type="button" id="saveSettingsTopBtn" class="btn btn-primary btn-lg">Save All Shop Settings</button>
+        </div>
+
+        <form id="shopSettingsForm" class="settings-grid">
+          <!-- 1. Shop Basic Identity -->
+          <div class="card">
+            <h3>1. Shop Information (Printed on Bill Header)</h3>
+            <div class="form-group mt-2">
+              <label for="setShopName">Shop / Business Name *</label>
+              <input type="text" id="setShopName" placeholder="e.g. Sunrise Retail & Electronics" required />
+            </div>
+            <div class="form-group">
+              <label for="setShopTagline">Shop Tagline / Subtitle</label>
+              <input type="text" id="setShopTagline" placeholder="e.g. Wholesale & Retail Dealer in Quality Goods" />
+            </div>
+            <div class="form-group">
+              <label for="setShopAddress">Full Shop Address *</label>
+              <textarea id="setShopAddress" rows="2" placeholder="Shop No. 12, Main Market Road, Kolkata - 700001"></textarea>
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="setShopPhone">Phone / Mobile Number(s) *</label>
+                <input type="text" id="setShopPhone" placeholder="+91 98765 43210 / 91234 56789" />
+              </div>
+              <div class="form-group">
+                <label for="setShopEmail">Email / Website (Optional)</label>
+                <input type="text" id="setShopEmail" placeholder="contact@myshop.com" />
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="setShopRegNo">License / Reg. / Udyam No. (Optional)</label>
+                <input type="text" id="setShopRegNo" placeholder="e.g. Trade Lic: TL-2026-889" />
+              </div>
+              <div class="form-group">
+                <label for="setInvoicePrefix">Bill Number Prefix</label>
+                <input type="text" id="setInvoicePrefix" placeholder="INV-" value="INV-" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Shop Logo Upload -->
+          <div class="card">
+            <h3>2. Shop Logo & UPI Payment QR</h3>
+            <p class="text-muted text-sm">Upload your shop logo (PNG/JPG). It will be resized and embedded automatically on all bills.</p>
+            <div class="upload-preview-box mt-2">
+              <div class="logo-preview-frame" id="settingsLogoPreview">
+                <span class="placeholder-text">No Logo</span>
+              </div>
+              <div class="upload-controls">
+                <label class="btn btn-secondary btn-sm file-btn">
+                  Upload Shop Logo
+                  <input type="file" id="logoUploadInput" accept="image/*" hidden />
+                </label>
+                <button type="button" id="removeLogoBtn" class="btn btn-ghost btn-sm text-danger">Remove Logo</button>
+              </div>
+            </div>
+
+            <hr class="divider" />
+            <h4>Dynamic UPI Scan-to-Pay QR on Bill (Exact Bill Amount)</h4>
+            <p class="text-muted text-sm">Upload your existing PhonePe / GPay / Paytm QR image (or type your UPI ID). The app will automatically extract your UPI details and generate a <strong>new dynamic QR code for each bill's exact total amount</strong>!</p>
+
+            <div class="qr-upload-banner mt-2">
+              <div class="upload-controls">
+                <label class="btn btn-primary btn-sm file-btn">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="7" height="7"></rect>
+                    <rect x="14" y="3" width="7" height="7"></rect>
+                    <rect x="14" y="14" width="7" height="7"></rect>
+                    <rect x="3" y="14" width="7" height="7"></rect>
+                  </svg>
+                  Upload Your UPI QR Image (Auto-Detect)
+                  <input type="file" id="upiQrImageUploadInput" accept="image/*" hidden />
+                </label>
+                <span id="upiDecodeStatusBadge" class="qr-decode-status">Upload QR screenshot or enter UPI ID below</span>
+              </div>
+            </div>
+
+            <div class="grid-2 mt-2">
+              <div class="form-group">
+                <label for="setUpiId">Detected / Shop UPI ID (VPA)</label>
+                <input type="text" id="setUpiId" placeholder="e.g. 9876543210@ybl or shop@okaxis" />
+              </div>
+              <div class="form-group">
+                <label for="setUpiPayeeName">UPI Payee / Merchant Name</label>
+                <input type="text" id="setUpiPayeeName" placeholder="e.g. Sunrise Retail Store" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="setBankDetails">Bank Account Details for Bill Footer (Optional)</label>
+              <input type="text" id="setBankDetails" placeholder="e.g. SBI A/C: 30987654321 | IFSC: SBIN0001234" />
+            </div>
+          </div>
+
+          <!-- 3. Official Shop Stamp & Signature (Upload OR Built-in Digital Stamp Maker) -->
+          <div class="card span-2">
+            <div class="section-title-row">
+              <h3>3. Shop Signature & Official Rubber Stamp</h3>
+              <div class="mode-pills">
+                <button type="button" class="pill-btn active" data-stamp-mode="generator">Use Built-in Digital Stamp Maker</button>
+                <button type="button" class="pill-btn" data-stamp-mode="upload">Upload Stamp / Signature Image</button>
+              </div>
+            </div>
+
+            <div class="stamp-studio-grid mt-2">
+              <!-- Left: Stamp Generator Controls OR Upload Controls -->
+              <div id="stampGeneratorControls">
+                <div class="grid-3">
+                  <div class="form-group">
+                    <label for="stampShape">Stamp Shape</label>
+                    <select id="stampShape">
+                      <option value="round">Circular Official Seal</option>
+                      <option value="rect">Rectangular Box Stamp</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="stampColor">Stamp Ink Color</label>
+                    <select id="stampColor">
+                      <option value="#1d4ed8">Royal Stamp Blue</option>
+                      <option value="#4338ca">Indigo Violet Ink</option>
+                      <option value="#b91c1c">Official Crimson Red</option>
+                      <option value="#047857">Emerald Green Ink</option>
+                      <option value="#1e293b">Carbon Black Ink</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="stampSignText">Signature Script Name</label>
+                    <input type="text" id="stampSignText" placeholder="e.g. S. Naskar" />
+                  </div>
+                </div>
+                <div class="grid-3">
+                  <div class="form-group">
+                    <label for="stampTopText">Stamp Shop Name</label>
+                    <input type="text" id="stampTopText" placeholder="Uses Shop Name if blank" />
+                  </div>
+                  <div class="form-group">
+                    <label for="stampCenterText">Center / City Text</label>
+                    <input type="text" id="stampCenterText" placeholder="e.g. VERIFIED / KOLKATA" value="AUTHORISED" />
+                  </div>
+                  <div class="form-group">
+                    <label for="stampBottomText">Bottom Designation</label>
+                    <input type="text" id="stampBottomText" placeholder="e.g. PROPRIETOR / SIGNATORY" value="PROPRIETOR" />
+                  </div>
+                </div>
+              </div>
+
+              <div id="stampUploadControls" class="hidden">
+                <p class="text-muted text-sm">Upload a photo or transparent PNG of your physical shop stamp and/or handwritten signature.</p>
+                <div class="upload-controls mt-2">
+                  <label class="btn btn-secondary file-btn">
+                    Upload Stamp / Signature Image
+                    <input type="file" id="stampUploadInput" accept="image/*" hidden />
+                  </label>
+                  <button type="button" id="removeUploadedStampBtn" class="btn btn-ghost text-danger">Clear Uploaded Image</button>
+                </div>
+              </div>
+
+              <!-- Right: Live Stamp & Signature Preview -->
+              <div class="stamp-live-preview-box">
+                <span class="preview-caption">Live Stamp & Signatory Preview</span>
+                <div id="settingsStampPreviewContainer" class="stamp-render-box"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. Bill Terms, Footer & App Security PIN -->
+          <div class="card">
+            <h3>4. Terms & Conditions & Footer Message</h3>
+            <div class="form-group mt-2">
+              <label for="setTerms">Terms & Conditions (One per line)</label>
+              <textarea id="setTerms" rows="4" placeholder="1. Goods once sold will not be taken back or exchanged.&#10;2. Please check items at the time of delivery.&#10;3. Subject to local jurisdiction only."></textarea>
+            </div>
+            <div class="form-group">
+              <label for="setFooterGreeting">Thank You / Footer Greeting</label>
+              <input type="text" id="setFooterGreeting" placeholder="Thank You for Shopping With Us! Visit Again." />
+            </div>
+            <div class="form-group">
+              <label for="setSignatoryLabel">Signatory Line Caption</label>
+              <input type="text" id="setSignatoryLabel" placeholder="Authorised Signatory" value="Authorised Signatory" />
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>5. Business Profile Password & Backup</h3>
+            <p class="text-muted text-sm">When you open your link on any PC, Tablet, or Mobile Phone, the app asks for this Business Password and automatically loads all your business details & bills.</p>
+            <div class="form-group mt-2">
+              <label for="setAppPin">Your Business Login Password / PIN *</label>
+              <input type="password" id="setAppPin" placeholder="Enter your secret password" value="demo1234" autocomplete="new-password" />
+            </div>
+            <hr class="divider" />
+            <h4>Local Backup & Restore (JSON File)</h4>
+            <p class="text-muted text-sm">Download a complete backup file of your shop settings, logos, products, and bills anytime.</p>
+            <div class="btn-row mt-2">
+              <button type="button" id="downloadBackupBtn" class="btn btn-outline btn-sm">Download Full Backup (.json)</button>
+              <label class="btn btn-outline btn-sm file-btn">
+                Restore Backup File
+                <input type="file" id="restoreBackupInput" accept=".json" hidden />
+              </label>
+            </div>
+          </div>
+
+          <div class="card span-2" style="background: #eff6ff; border-color: #93c5fd; text-align: center;">
+            <button type="submit" id="saveSettingsBottomBtn" class="btn btn-primary btn-lg" style="min-width: 280px;">
+              Save &amp; Sync Business Profile to All Devices (PC, Tablet &amp; Phone)
+            </button>
+            <p class="text-sm text-muted mt-1">All changes also auto-save automatically as you type.</p>
+          </div>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <!-- ==================== PRIVATE GITHUB CLOUD SYNC MODAL ==================== -->
+  <div id="cloudSyncModal" class="modal-backdrop hidden no-print">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Worldwide Access & Private GitHub Cloud Sync</h3>
+        <button type="button" id="closeSyncModalBtn" class="btn-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="alert-info">
+          <strong>How Your Private Worldwide Setup Works:</strong>
+          <p>Your code and billing data live in your <strong>Private GitHub Repository</strong> (nobody else can view your GitHub files). Connect your repo to <strong>Vercel</strong> (100% free) or enter your GitHub Token below to sync bills across your PC, laptop, and mobile phone anywhere in the world.</p>
+        </div>
+
+        <div class="sync-status-banner" id="modalSyncStatusBanner">
+          <span>Current Sync Mode: <strong id="modalSyncModeLabel">Local Browser Storage</strong></span>
+          <span id="modalLastSyncedTime" class="text-sm text-muted"></span>
+        </div>
+
+        <form id="githubSyncForm" class="mt-2">
+          <div class="form-group">
+            <label for="ghRepoInput">Private GitHub Repository (<code>username/repo-name</code>)</label>
+            <input type="text" id="ghRepoInput" placeholder="e.g. your-username/my-private-billing-db" />
+          </div>
+          <div class="form-group">
+            <label for="ghTokenInput">GitHub Personal Access Token (<code>repo</code> scope) OR Server Sync Secret</label>
+            <input type="password" id="ghTokenInput" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" />
+            <small class="help-text">Generate in GitHub &rarr; Settings &rarr; Developer Settings &rarr; Personal Access Tokens (Fine-grained or Classic with <code>repo</code> permission).</small>
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="ghBranchInput">Branch</label>
+              <input type="text" id="ghBranchInput" value="main" placeholder="main" />
+            </div>
+            <div class="form-group">
+              <label for="ghFilePathInput">Database File Path in Repo</label>
+              <input type="text" id="ghFilePathInput" value="data/shop-billing-db.json" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="autoCloudSyncToggle" checked />
+              <span>Automatically sync to Private GitHub Repo whenever I save a bill or setting</span>
+            </label>
+          </div>
+
+          <div class="modal-actions">
+            <button type="submit" class="btn btn-primary">Save Sync Settings</button>
+            <button type="button" id="pushToCloudNowBtn" class="btn btn-success">Push Data to GitHub Now &uarr;</button>
+            <button type="button" id="pullFromCloudNowBtn" class="btn btn-secondary">Pull Latest from GitHub &darr;</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="toast-container no-print"></div>
+
+  <!-- Scripts -->
+  <script src="js/utils.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
