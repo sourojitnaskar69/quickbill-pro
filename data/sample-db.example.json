@@ -1,0 +1,54 @@
+{
+  "settings": {
+    "shopName": "SUNRISE RETAIL & ELECTRONICS",
+    "shopTagline": "Quality Retail, Accessories & Repair Services",
+    "shopAddress": "42, Market Square, Station Road\nKolkata - 700001 (Demo Address)",
+    "shopPhone": "+91 98000 00000",
+    "shopEmail": "hello@sunriseretail.example",
+    "shopRegNo": "DEMO-REG-2026",
+    "invoicePrefix": "INV-",
+    "nextInvoiceSeq": 2,
+    "upiId": "demo-merchant@upi",
+    "upiPayeeName": "Sunrise Retail Store",
+    "stampMode": "generator",
+    "stampConfig": {
+      "shape": "round",
+      "color": "#1d4ed8",
+      "signText": "Authorised",
+      "topText": "SUNRISE RETAIL",
+      "centerText": "VERIFIED",
+      "bottomText": "PROPRIETOR"
+    },
+    "brandColor": "#1e40af",
+    "templateStyle": "modern",
+    "paperSize": "a4",
+    "watermark": true,
+    "appPin": "CHANGE_ME_BEFORE_SYNC"
+  },
+  "products": [
+    {
+      "id": "p1",
+      "name": "Wireless Bluetooth Earbuds",
+      "price": 1299,
+      "unit": "pcs",
+      "category": "Audio"
+    },
+    {
+      "id": "p2",
+      "name": "Fast USB-C Charging Cable (1.5m)",
+      "price": 299,
+      "unit": "pcs",
+      "category": "Accessories"
+    }
+  ],
+  "customers": [
+    {
+      "id": "c1",
+      "name": "Aarav Sen (Demo Customer)",
+      "phone": "9000000001",
+      "address": "Salt Lake, Kolkata"
+    }
+  ],
+  "bills": [],
+  "updatedAt": "2026-10-15T10:30:00.000Z"
+}
